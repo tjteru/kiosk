@@ -76,3 +76,12 @@ dist-electron/
 
 # Local development
 .local/
+
+# Kiosk-specific
+# Database files (contain user data)
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded content files
+packages/server/uploads/
