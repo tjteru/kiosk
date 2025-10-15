@@ -1,0 +1,19 @@
+{
+  "name": "kiosk-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Digital signage kiosk system",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "server": "npm run dev --workspace=@kiosk/server",
+    "display": "npm run dev --workspace=@kiosk/display-kiosk",
+    "manager": "npm run dev --workspace=@kiosk/content-manager",
+    "dev": "concurrently \"npm run server\" \"npm run manager\"",
+    "build": "npm run build --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
