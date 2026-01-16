@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
+import ScheduleEditModal from '../components/ScheduleEditModal';
 
 function Schedules() {
   const [schedules, setSchedules] = useState([]);
@@ -7,6 +8,7 @@ function Schedules() {
   const [kiosks, setKiosks] = useState([]);
   const [groups, setGroups] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(null);
   const [newSchedule, setNewSchedule] = useState({
     content_id: '',
     target_type: 'all',
@@ -95,6 +97,16 @@ function Schedules() {
     }
   }
 
+  async function handleToggleActive(schedule) {
+    try {
+      await api.updateSchedule(schedule.id, { active: schedule.active ? 0 : 1 });
+      loadSchedules();
+    } catch (error) {
+      console.error('Failed to toggle schedule:', error);
+      alert('Failed to update schedule');
+    }
+  }
+
   function getTargetDisplay(schedule) {
     if (schedule.target_type === 'all') return 'All Kiosks';
     if (schedule.target_type === 'kiosk') {
@@ -166,10 +178,24 @@ function Schedules() {
                     </td>
                     <td>
                       <span className={`status-badge ${schedule.active ? 'online' : 'offline'}`}>
-                        {schedule.active ? 'Active' : 'Inactive'}
+                        {schedule.active ? 'Active' : 'Paused'}
                       </span>
                     </td>
                     <td>
+                      <button
+                        className="secondary"
+                        onClick={() => setEditingSchedule(schedule)}
+                        style={{ marginRight: 8 }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className={schedule.active ? 'warning' : 'success'}
+                        onClick={() => handleToggleActive(schedule)}
+                        style={{ marginRight: 8 }}
+                      >
+                        {schedule.active ? 'Pause' : 'Resume'}
+                      </button>
                       <button
                         className="danger"
                         onClick={() => handleDelete(schedule.id)}
@@ -307,6 +333,18 @@ function Schedules() {
             </form>
           </div>
         </div>
+      )}
+
+      {editingSchedule && (
+        <ScheduleEditModal
+          schedule={editingSchedule}
+          content={content}
+          onClose={() => setEditingSchedule(null)}
+          onSave={() => {
+            setEditingSchedule(null);
+            loadSchedules();
+          }}
+        />
       )}
     </div>
   );

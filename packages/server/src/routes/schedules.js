@@ -82,6 +82,7 @@ router.post('/', (req, res) => {
 router.put('/:id', (req, res) => {
   try {
     const {
+      content_id,
       rotation_weight,
       start_time,
       end_time,
@@ -94,20 +95,33 @@ router.put('/:id', (req, res) => {
       return res.status(404).json({ error: 'Schedule not found' });
     }
 
+    // Explicitly handle undefined -> null conversion for sql.js compatibility
+    // sql.js doesn't handle undefined bindings the same way as better-sqlite3
+    const updateParams = {
+      content_id: content_id !== undefined ? content_id : schedule.content_id,
+      rotation_weight: rotation_weight !== undefined ? rotation_weight : schedule.rotation_weight,
+      start_time: start_time !== undefined ? start_time : schedule.start_time,
+      end_time: end_time !== undefined ? end_time : schedule.end_time,
+      days_of_week: days_of_week !== undefined ? (days_of_week ? JSON.stringify(days_of_week) : null) : schedule.days_of_week,
+      active: active !== undefined ? active : schedule.active
+    };
+
     db.prepare(`
       UPDATE schedules
-      SET rotation_weight = COALESCE(?, rotation_weight),
-          start_time = COALESCE(?, start_time),
-          end_time = COALESCE(?, end_time),
-          days_of_week = COALESCE(?, days_of_week),
-          active = COALESCE(?, active)
+      SET content_id = ?,
+          rotation_weight = ?,
+          start_time = ?,
+          end_time = ?,
+          days_of_week = ?,
+          active = ?
       WHERE id = ?
     `).run(
-      rotation_weight,
-      start_time,
-      end_time,
-      days_of_week ? JSON.stringify(days_of_week) : null,
-      active,
+      updateParams.content_id,
+      updateParams.rotation_weight,
+      updateParams.start_time,
+      updateParams.end_time,
+      updateParams.days_of_week,
+      updateParams.active,
       req.params.id
     );
 

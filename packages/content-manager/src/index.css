@@ -60,6 +60,24 @@ button.secondary:hover {
   background-color: #748ffc;
 }
 
+button.warning {
+  background-color: #f59f00;
+  color: white;
+}
+
+button.warning:hover {
+  background-color: #e67700;
+}
+
+button.success {
+  background-color: #37b24d;
+  color: white;
+}
+
+button.success:hover {
+  background-color: #2f9e44;
+}
+
 input[type="text"],
 input[type="number"],
 input[type="time"],

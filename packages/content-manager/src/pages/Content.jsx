@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import CollectionEditModal from '../components/CollectionEditModal';
+import ContentEditModal from '../components/ContentEditModal';
 
 function Content() {
   const [content, setContent] = useState([]);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [editingCollection, setEditingCollection] = useState(null);
+  const [editingContent, setEditingContent] = useState(null);
   const [uploadForm, setUploadForm] = useState({
     type: 'image',
     title: '',
@@ -143,6 +145,13 @@ function Content() {
                     </td>
                     <td>{new Date(item.created_at * 1000).toLocaleDateString()}</td>
                     <td>
+                      <button
+                        className="secondary"
+                        onClick={() => setEditingContent(item)}
+                        style={{ marginRight: 8 }}
+                      >
+                        Rename
+                      </button>
                       {item.type === 'collection' && (
                         <button
                           className="secondary"
@@ -313,6 +322,17 @@ function Content() {
           onClose={() => setEditingCollection(null)}
           onSave={() => {
             setEditingCollection(null);
+            loadContent();
+          }}
+        />
+      )}
+
+      {editingContent && (
+        <ContentEditModal
+          content={editingContent}
+          onClose={() => setEditingContent(null)}
+          onSave={() => {
+            setEditingContent(null);
             loadContent();
           }}
         />
