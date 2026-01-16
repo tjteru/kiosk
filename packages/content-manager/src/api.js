@@ -19,6 +19,11 @@ export const api = {
   uploadContent: (formData) => axios.post(`${API_BASE}/content/upload`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
+  uploadCollection: (formData) => axios.post(`${API_BASE}/content/upload-collection`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
+  reorderCollectionImages: (id, imageOrder, displayDuration) =>
+    axios.put(`${API_BASE}/content/${id}/reorder`, { imageOrder, displayDuration }),
   createContent: (data) => axios.post(`${API_BASE}/content`, data),
   updateContent: (id, data) => axios.put(`${API_BASE}/content/${id}`, data),
   deleteContent: (id) => axios.delete(`${API_BASE}/content/${id}`),

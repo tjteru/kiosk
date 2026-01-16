@@ -16,6 +16,10 @@ let displayTimer = null;
 let reconnectTimer = null;
 let heartbeatInterval = null;
 
+// Collection state
+let collectionTimer = null;
+let currentCollectionIndex = 0;
+
 // DOM elements
 const contentDisplay = document.getElementById('content-display');
 const connectionStatus = document.getElementById('connection-status');
@@ -110,8 +114,10 @@ function displayNextContent() {
     return;
   }
 
-  // Clear any existing timer
+  // Clear any existing timers
   if (displayTimer) clearTimeout(displayTimer);
+  if (collectionTimer) clearTimeout(collectionTimer);
+  currentCollectionIndex = 0;
 
   const content = currentPlaylist[currentIndex];
   console.log('Displaying content:', content);
@@ -124,6 +130,12 @@ function displayNextContent() {
       type: 'content_displayed',
       contentId: content.id
     }));
+  }
+
+  // For collections, the displayCollection function handles its own timing
+  if (content.type === 'collection') {
+    // Collection manages its own timing and will call advanceToNextPlaylistItem when done
+    return;
   }
 
   // Schedule next content based on rotation weight
@@ -140,6 +152,12 @@ function displayNextContent() {
     currentIndex = (currentIndex + 1) % currentPlaylist.length;
     displayNextContent();
   }, duration);
+}
+
+function advanceToNextPlaylistItem() {
+  if (collectionTimer) clearTimeout(collectionTimer);
+  currentIndex = (currentIndex + 1) % currentPlaylist.length;
+  displayNextContent();
 }
 
 function displayContent(content) {
@@ -159,6 +177,9 @@ function displayContent(content) {
         break;
       case 'video':
         displayVideo(content);
+        break;
+      case 'collection':
+        displayCollection(content);
         break;
       default:
         showError(`Unsupported content type: ${content.type}`);
@@ -250,6 +271,65 @@ function displayVideo(content) {
 
   video.onerror = () => showError('Failed to load video');
   contentDisplay.appendChild(video);
+}
+
+function displayCollection(content) {
+  const metadata = content.metadata || {};
+  const images = metadata.images || [];
+  const displayDuration = (metadata.displayDuration || 5) * 1000;
+
+  if (images.length === 0) {
+    showError('Collection has no images');
+    advanceToNextPlaylistItem();
+    return;
+  }
+
+  // Sort images by order
+  const sortedImages = [...images].sort((a, b) => a.order - b.order);
+
+  // Reset collection index
+  currentCollectionIndex = 0;
+
+  function showCollectionImage() {
+    if (currentCollectionIndex >= sortedImages.length) {
+      // Collection complete, advance to next playlist item
+      console.log('Collection complete, advancing to next item');
+      advanceToNextPlaylistItem();
+      return;
+    }
+
+    const imageData = sortedImages[currentCollectionIndex];
+    const serverUrl = SERVER_URL.replace('ws://', 'http://').replace('/ws', '');
+    const imageUrl = `${serverUrl}${imageData.filePath}`;
+
+    console.log(`Showing collection image ${currentCollectionIndex + 1}/${sortedImages.length}: ${imageData.originalName}`);
+
+    // Create container for fade effect
+    const container = document.createElement('div');
+    container.className = 'collection-container';
+
+    const img = document.createElement('img');
+    img.src = imageUrl;
+    img.className = 'collection-image fade-in';
+    img.onerror = () => {
+      console.error('Failed to load collection image:', imageUrl);
+      // Skip to next image on error
+      currentCollectionIndex++;
+      showCollectionImage();
+    };
+
+    // Clear previous content and add new image
+    contentDisplay.innerHTML = '';
+    container.appendChild(img);
+    contentDisplay.appendChild(container);
+
+    // Schedule next image
+    currentCollectionIndex++;
+    collectionTimer = setTimeout(showCollectionImage, displayDuration);
+  }
+
+  // Start showing images
+  showCollectionImage();
 }
 
 function displayPlaceholder() {

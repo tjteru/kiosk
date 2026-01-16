@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
+import CollectionEditModal from '../components/CollectionEditModal';
 
 function Content() {
   const [content, setContent] = useState([]);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [editingCollection, setEditingCollection] = useState(null);
   const [uploadForm, setUploadForm] = useState({
     type: 'image',
     title: '',
     file: null,
+    files: [],
     url: '',
     metadata: {}
   });
@@ -33,7 +36,20 @@ function Content() {
     e.preventDefault();
 
     try {
-      if (uploadForm.file) {
+      if (uploadForm.type === 'collection') {
+        // Handle collection upload
+        if (uploadForm.files.length === 0) {
+          alert('Please select at least one image for the collection');
+          return;
+        }
+        const formData = new FormData();
+        for (const file of uploadForm.files) {
+          formData.append('files', file);
+        }
+        formData.append('title', uploadForm.title);
+        formData.append('displayDuration', uploadForm.metadata.displayDuration || 5);
+        await api.uploadCollection(formData);
+      } else if (uploadForm.file) {
         const formData = new FormData();
         formData.append('file', uploadForm.file);
         formData.append('type', uploadForm.type);
@@ -50,7 +66,7 @@ function Content() {
       }
 
       setShowUploadModal(false);
-      setUploadForm({ type: 'image', title: '', file: null, url: '', metadata: {} });
+      setUploadForm({ type: 'image', title: '', file: null, files: [], url: '', metadata: {} });
       loadContent();
     } catch (error) {
       console.error('Failed to upload content:', error);
@@ -72,6 +88,16 @@ function Content() {
   function getContentPreview(item) {
     if (item.type === 'image' && item.file_path) {
       return <img src={item.file_path} alt={item.title} style={{ width: 100, height: 60, objectFit: 'cover' }} />;
+    }
+    if (item.type === 'collection' && item.file_path) {
+      const metadata = item.metadata ? JSON.parse(item.metadata) : {};
+      const imageCount = metadata.images?.length || 0;
+      return (
+        <div className="collection-preview">
+          <img src={item.file_path} alt={item.title} style={{ width: 100, height: 60, objectFit: 'cover' }} />
+          <span className="collection-badge">{imageCount}</span>
+        </div>
+      );
     }
     return <div style={{ width: 100, height: 60, background: '#e9ecef', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>{item.type}</div>;
   }
@@ -117,6 +143,15 @@ function Content() {
                     </td>
                     <td>{new Date(item.created_at * 1000).toLocaleDateString()}</td>
                     <td>
+                      {item.type === 'collection' && (
+                        <button
+                          className="secondary"
+                          onClick={() => setEditingCollection(item)}
+                          style={{ marginRight: 8 }}
+                        >
+                          Edit
+                        </button>
+                      )}
                       <button
                         className="danger"
                         onClick={() => handleDelete(item.id)}
@@ -141,11 +176,12 @@ function Content() {
                 <label>Type</label>
                 <select
                   value={uploadForm.type}
-                  onChange={e => setUploadForm({...uploadForm, type: e.target.value})}
+                  onChange={e => setUploadForm({...uploadForm, type: e.target.value, file: null, files: []})}
                   required
                 >
                   <option value="image">Image</option>
                   <option value="video">Video</option>
+                  <option value="collection">Image Collection</option>
                   <option value="markdown">Markdown</option>
                   <option value="webpage">Webpage</option>
                 </select>
@@ -172,6 +208,21 @@ function Content() {
                 </div>
               )}
 
+              {uploadForm.type === 'collection' && (
+                <div className="form-group">
+                  <label>Images (select multiple)</label>
+                  <input
+                    type="file"
+                    multiple
+                    onChange={e => setUploadForm({...uploadForm, files: Array.from(e.target.files)})}
+                    accept="image/*"
+                  />
+                  {uploadForm.files.length > 0 && (
+                    <p className="help-text">{uploadForm.files.length} image(s) selected</p>
+                  )}
+                </div>
+              )}
+
               {uploadForm.type === 'webpage' && (
                 <div className="form-group">
                   <label>URL</label>
@@ -186,7 +237,7 @@ function Content() {
               )}
 
               <div className="form-group">
-                <label>Display Duration (seconds)</label>
+                <label>{uploadForm.type === 'collection' ? 'Duration per Image (seconds)' : 'Display Duration (seconds)'}</label>
                 <input
                   type="number"
                   value={uploadForm.metadata.displayDuration || ''}
@@ -194,7 +245,7 @@ function Content() {
                     ...uploadForm,
                     metadata: {...uploadForm.metadata, displayDuration: parseInt(e.target.value)}
                   })}
-                  placeholder="Default: 10"
+                  placeholder={uploadForm.type === 'collection' ? 'Default: 5' : 'Default: 10'}
                   min="1"
                 />
               </div>
@@ -254,6 +305,17 @@ function Content() {
             </form>
           </div>
         </div>
+      )}
+
+      {editingCollection && (
+        <CollectionEditModal
+          collection={editingCollection}
+          onClose={() => setEditingCollection(null)}
+          onSave={() => {
+            setEditingCollection(null);
+            loadContent();
+          }}
+        />
       )}
     </div>
   );
